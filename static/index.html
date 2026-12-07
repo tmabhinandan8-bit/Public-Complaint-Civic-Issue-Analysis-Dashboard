@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CivicPulse — Civic Intelligence &amp; Analytics Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <!-- Auth View -->
+  <div id="auth-view" class="auth-shell">
+    <div class="auth-hero">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>CivicPulse</h1>
+          <p class="subtitle">Civic Intelligence &amp; Analytics Platform</p>
+        </div>
+      </div>
+      <h2>Smarter cities start with transparent, data-driven reporting.</h2>
+      <p class="hero-copy">
+        Report local infrastructure issues with live geolocation, track SLA deadlines in real time, and explore multi-dimensional civic analytics across wards and departments.
+      </p>
+      <div class="hero-pills">
+        <span class="badge badge-ok">Supabase Auth &amp; Postgres</span>
+        <span class="badge badge-muted">Interactive GIS Map</span>
+        <span class="badge badge-muted">DAV Analytics Suite</span>
+        <span class="badge badge-muted">SLA Tracking</span>
+      </div>
+    </div>
+
+    <section class="card auth-card">
+      <div class="auth-card-top">
+        <span id="connection-badge" class="badge badge-muted">Checking connection…</span>
+        <button id="auth-theme-btn" class="btn btn-ghost btn-sm" type="button">Theme</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true">Sign In</button>
+        <button id="tab-signup" class="tab" type="button" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <form id="auth-form" class="stack">
+        <div id="full-name-group" class="field hidden">
+          <label for="full-name">Full Name</label>
+          <input id="full-name" type="text" placeholder="Alex Rivera" autocomplete="name" />
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input id="email" type="email" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="••••••••" required minlength="6" autocomplete="current-password" />
+        </div>
+
+        <div id="auth-message" class="alert hidden" role="alert"></div>
+
+        <button id="auth-submit-btn" class="btn btn-primary btn-full" type="submit">Sign In</button>
+
+        <div class="demo-divider"><span>Quick Demo Accounts</span></div>
+        <div class="demo-row">
+          <button id="demo-citizen-btn" class="btn btn-ghost btn-sm" type="button">Citizen</button>
+          <button id="demo-officer-btn" class="btn btn-ghost btn-sm" type="button">Officer</button>
+          <button id="demo-admin-btn" class="btn btn-ghost btn-sm" type="button">Admin</button>
+        </div>
+      </form>
+
+      <p id="auth-mode-hint" class="hint"></p>
+    </section>
+  </div>
+
+  <!-- Authenticated App Shell -->
+  <div id="dashboard-view" class="app-layout hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <h1>CivicPulse</h1>
+            <p class="subtitle">Command Center</p>
+          </div>
+        </div>
+        <button id="mobile-close-btn" class="btn btn-ghost btn-sm mobile-only" type="button">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Primary navigation">
+        <button id="nav-feed" class="side-link active" type="button">Feed &amp; Report</button>
+        <button id="nav-map" class="side-link" type="button">Geospatial Map</button>
+        <button id="nav-analytics" class="side-link hidden" type="button">Analytics (DAV)</button>
+        <button id="nav-admin" class="side-link hidden" type="button">Admin Panel</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="cmd-open-btn" class="btn btn-ghost btn-sm btn-full" type="button">Quick Search (Ctrl+K)</button>
+        <div id="conn-pill-side" class="badge badge-muted">Connected</div>
+        <div class="user-card">
+          <div>
+            <strong id="user-name">User</strong>
+            <div class="user-card-meta">
+              <span id="user-role" class="role-tag">citizen</span>
+            </div>
+          </div>
+          <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Log out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="btn btn-ghost btn-sm mobile-only" type="button">Menu</button>
+          <h2 id="page-title" class="page-title">Feed &amp; Report</h2>
+        </div>
+        <div class="topbar-actions">
+          <button id="theme-toggle-btn" class="btn btn-ghost btn-sm" type="button">Dark Mode</button>
+          <div id="notif-wrapper" class="notif-wrapper">
+            <button id="notif-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Notifications">
+              Notifications <span id="notif-count" class="notif-count hidden">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown hidden">
+              <div class="notif-header">
+                <strong>Notifications</strong>
+                <button id="notif-read-all" class="btn btn-ghost btn-sm" type="button">Mark all read</button>
+              </div>
+              <div id="notif-list" class="notif-list">
+                <p class="empty-state">No notifications.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-pad">
+        <!-- Section 1: Feed & Report -->
+        <section id="section-feed">
+          <section class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Complaints</span>
+              <strong id="stat-total" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Open Issues</span>
+              <strong id="stat-open" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Resolved</span>
+              <strong id="stat-resolved" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Resolution Rate</span>
+              <strong id="stat-rate" class="stat-value">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Avg Resolution (hrs)</span>
+              <strong id="stat-avg-hours" class="stat-value">—</strong>
+            </div>
+          </section>
+
+          <div class="dashboard-grid">
+            <section class="card">
+              <h3>Report a Civic Issue</h3>
+              <form id="complaint-form" class="stack">
+                <div class="field">
+                  <label for="c-title">Title</label>
+                  <input id="c-title" type="text" placeholder="e.g., Broken streetlight on Oak Ave" required minlength="3" />
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="c-category">Category</label>
+                    <select id="c-category">
+                      <option value="">Auto-detect (NLP)</option>
+                      <option value="roads">Roads &amp; Potholes</option>
+                      <option value="water">Water Supply</option>
+                      <option value="electricity">Electricity &amp; Lights</option>
+                      <option value="sanitation">Sanitation &amp; Waste</option>
+                      <option value="drainage">Drainage</option>
+                      <option value="public_safety">Public Safety</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="c-priority">Priority</label>
+                    <select id="c-priority">
+                      <option value="low">Low</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="c-address">Location / Address</label>
+                    <input id="c-address" type="text" placeholder="123 Oak Avenue" required minlength="3" />
+                  </div>
+                  <div class="field">
+                    <label for="c-ward">Ward</label>
+                    <input id="c-ward" type="text" placeholder="Ward 4" />
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="c-lat">Latitude</label>
+                    <input id="c-lat" type="number" step="any" placeholder="28.6139" />
+                  </div>
+                  <div class="field">
+                    <label for="c-lng">Longitude</label>
+                    <input id="c-lng" type="number" step="any" placeholder="77.2090" />
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <button id="geo-btn" class="btn btn-ghost btn-sm" type="button">Use My Location</button>
+                  <button id="check-dup-btn" class="btn btn-ghost btn-sm" type="button">Check Nearby Duplicates</button>
+                </div>
+                <div id="dup-results" class="alert hidden"></div>
+
+                <div class="field">
+                  <label for="c-description">Description</label>
+                  <textarea id="c-description" rows="3" placeholder="Describe the issue clearly..." required minlength="5"></textarea>
+                </div>
+
+                <div class="field">
+                  <label>Evidence Photo (optional)</label>
+                  <div id="dropzone" class="dropzone" tabindex="0">
+                    <input id="c-image" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                    <span id="dropzone-label">Click or drag &amp; drop a photo here (PNG, JPG, WEBP)</span>
+                    <img id="c-image-preview" class="preview-img hidden" alt="Selected preview" />
+                  </div>
+                </div>
+
+                <button class="btn btn-primary" type="submit">Submit Complaint</button>
+              </form>
+            </section>
+
+            <section class="card">
+              <div class="section-header">
+                <h3>Community Complaints</h3>
+                <div class="pill-group">
+                  <button id="view-cards-btn" class="btn btn-primary btn-sm" type="button">Cards</button>
+                  <button id="view-table-btn" class="btn btn-ghost btn-sm" type="button">Table</button>
+                  <button id="refresh-btn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+                </div>
+              </div>
+
+              <div class="filter-bar-adv">
+                <input id="f-search" type="search" placeholder="Search title, code, address, ward…" />
+                <select id="f-status">
+                  <option value="">All Statuses</option>
+                  <option value="submitted">Submitted</option>
+                  <option value="under_verification">Under Verification</option>
+                  <option value="assigned">Assigned</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="closed">Closed</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <select id="f-category">
+                  <option value="">All Categories</option>
+                  <option value="roads">Roads</option>
+                  <option value="water">Water</option>
+                  <option value="electricity">Electricity</option>
+                  <option value="sanitation">Sanitation</option>
+                  <option value="drainage">Drainage</option>
+                  <option value="public_safety">Public Safety</option>
+                  <option value="other">Other</option>
+                </select>
+                <select id="f-priority">
+                  <option value="">All Priorities</option>
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <select id="f-sort">
+                  <option value="newest">Sort: Newest</option>
+                  <option value="upvotes">Sort: Most Upvoted</option>
+                  <option value="urgency">Sort: Highest Urgency</option>
+                </select>
+              </div>
+
+              <div id="complaints-list" class="complaints-list">
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Section 2: Geospatial Map -->
+        <section id="section-map" class="hidden">
+          <section class="card">
+            <div class="section-header">
+              <div>
+                <h3>Live Civic Issue GIS Map</h3>
+                <p class="subtitle">Color-coded by priority. Toggle urgency hotspots or filter by priority.</p>
+              </div>
+              <div class="pill-group">
+                <select id="map-priority-filter" style="width: auto;">
+                  <option value="">All Priorities</option>
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <button id="map-heatmap-btn" class="btn btn-ghost btn-sm" type="button">Hotspots: Off</button>
+                <button id="refresh-map-btn" class="btn btn-ghost btn-sm" type="button">Recenter</button>
+              </div>
+            </div>
+            <div id="issue-map" class="map-box"></div>
+          </section>
+        </section>
+
+        <!-- Section 3: Analytics (DAV) -->
+        <section id="section-analytics" class="hidden">
+          <div class="card" style="margin-bottom: 18px;">
+            <div class="section-header" style="margin-bottom: 0;">
+              <div class="pill-group">
+                <select id="an-granularity" style="width: auto;">
+                  <option value="day" selected>Trend: Daily</option>
+                  <option value="week">Trend: Weekly</option>
+                  <option value="month">Trend: Monthly</option>
+                </select>
+                <select id="an-category" style="width: auto;">
+                  <option value="">All Categories</option>
+                  <option value="roads">Roads</option>
+                  <option value="water">Water</option>
+                  <option value="electricity">Electricity</option>
+                  <option value="sanitation">Sanitation</option>
+                  <option value="drainage">Drainage</option>
+                  <option value="public_safety">Public Safety</option>
+                </select>
+                <input id="an-start" type="date" style="width: auto;" title="Start date" />
+                <input id="an-end" type="date" style="width: auto;" title="End date" />
+              </div>
+              <div class="pill-group">
+                <button id="refresh-analytics-btn" class="btn btn-ghost btn-sm" type="button">Apply Filters</button>
+                <button id="print-report-btn" class="btn btn-ghost btn-sm" type="button">Print Report</button>
+                <button id="export-csv-btn" class="btn btn-primary btn-sm" type="button">Export CSV</button>
+              </div>
+            </div>
+          </div>
+
+          <section class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">SLA Compliance</span>
+              <strong id="an-sla" class="stat-value">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Avg Citizen Rating</span>
+              <strong id="an-rating" class="stat-value">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Open SLA Breaches</span>
+              <strong id="an-breaches" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">7-Day Volume Forecast</span>
+              <strong id="an-forecast" class="stat-value">—</strong>
+            </div>
+          </section>
+
+          <div class="analytics-grid">
+            <section class="card">
+              <h3>Complaint Volume Trends</h3>
+              <canvas id="chart-trends" height="190"></canvas>
+            </section>
+            <section class="card">
+              <h3>Category Distribution</h3>
+              <canvas id="chart-categories" height="190"></canvas>
+            </section>
+            <section class="card">
+              <h3>Department Performance</h3>
+              <canvas id="chart-departments" height="190"></canvas>
+            </section>
+            <section class="card">
+              <h3>Priority Breakdown</h3>
+              <canvas id="chart-priorities" height="190"></canvas>
+            </section>
+          </div>
+
+          <div class="dashboard-grid" style="margin-top: 20px;">
+            <section class="card">
+              <h3>Top Issue Keywords &amp; Ward Hotspots</h3>
+              <div id="topics-list" class="pill-group" style="margin-bottom: 16px;"></div>
+              <div id="ward-table-wrap"></div>
+            </section>
+            <section class="card">
+              <h3>Open SLA Breaches</h3>
+              <div id="breaches-list" class="complaints-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Section 4: Admin Panel -->
+        <section id="section-admin" class="hidden">
+          <div class="dashboard-grid">
+            <section class="card">
+              <h3>Departments</h3>
+              <form id="dept-form" class="field-row" style="margin-bottom: 14px;">
+                <input id="dept-name" type="text" placeholder="New department name" required minlength="2" />
+                <button class="btn btn-primary btn-sm" type="submit">Add</button>
+              </form>
+              <div id="dept-list" class="complaints-list"></div>
+            </section>
+
+            <section class="card">
+              <div class="section-header">
+                <h3>User Role Management</h3>
+                <button id="refresh-users-btn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+              </div>
+              <div id="users-list" class="complaints-list"></div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Complaint Detail Modal -->
+  <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="section-header">
+        <h3 id="modal-title">Complaint Details</h3>
+        <button id="modal-close" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <div id="modal-body" class="stack"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette (Ctrl+K) -->
+  <div id="cmd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Command Palette">
+    <div class="modal-card cmd-card">
+      <input id="cmd-input" type="search" placeholder="Type a command or search complaints (e.g. 'map', 'dark', 'CMP-DEMO')…" />
+      <div id="cmd-results" class="complaints-list" style="margin-top: 12px;"></div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div id="lightbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <img id="lightbox-img" class="lightbox-img" alt="Full size photo" />
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pg8000
+python-dotenv
+bcrypt
+python-jose[cryptography]
+python-multipart
+pydantic[email]
+httpx
